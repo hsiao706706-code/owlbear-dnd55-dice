@@ -4,6 +4,7 @@ import "./style.css";
 
 const CHANNEL = "com.xiaoxiong.dnd55-dice/rolls";
 const STORE_KEY = "xiaoxiong-dnd55-presets";
+const ATTACK_STORE_KEY = "xiaoxiong-dnd55-attack-presets";
 const $ = (s) => document.querySelector(s);
 
 let mode = "normal";
@@ -11,6 +12,8 @@ let generalMode = "normal";
 let visibility = "public";
 let ready = false;
 let presets = loadPresets();
+let attackPresets = loadAttackPresets();
+let playerName = "玩家";
 let lastAttackRoll = null;
 let pendingDamageBonus = 0;
 let pendingCritical = false;
@@ -18,6 +21,14 @@ let pendingCritical = false;
 function loadPresets() {
   try {
     return JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function loadAttackPresets() {
+  try {
+    return JSON.parse(localStorage.getItem(ATTACK_STORE_KEY) || "[]");
   } catch {
     return [];
   }
@@ -203,12 +214,12 @@ function escapeHtml(value) {
 }
 
 function announce(result) {
-  displayResult(result);
+  displayResult(result, playerName);
 
   if (visibility === "public" && ready) {
     OBR.broadcast.sendMessage(CHANNEL, {
       type: "roll",
-      name: "房間玩家",
+      name: playerName,
       total: result.total,
       formula: result.formula,
       detail: result.detail,
@@ -307,7 +318,6 @@ function doHitRoll() {
   try {
     lastAttackRoll = rollD20();
 
-    // 新的攻擊檢定開始，清除上一擊的傷害狀態
     pendingDamageBonus = 0;
     pendingCritical = false;
     updateDamageNotice();
@@ -334,7 +344,6 @@ function prepareHitDamage() {
   updateDamageNotice();
 }
 
-// 從命中頁直接選擇收藏公式並擲傷害
 function doQuickDamageRoll() {
   if (!lastAttackRoll) {
     return showError("請先進行攻擊檢定");
@@ -354,7 +363,6 @@ function doQuickDamageRoll() {
 
   try {
     prepareHitDamage();
-
     rollDamageFormula(preset.formula, preset.name);
 
     $("#hitRollHint").textContent =
@@ -449,10 +457,9 @@ function appendDie(sides) {
 }
 
 /* =========================
-   公式收藏
+   傷害公式收藏
    ========================= */
 
-// 更新命中頁的武器傷害選單
 function renderQuickDamageOptions() {
   const select = $("#quickDamagePreset");
   if (!select) return;
@@ -488,6 +495,59 @@ function renderPresets() {
     `).join("")
     : `<p class="empty">尚未建立自訂公式</p>`;
 }
+
+/* =========================
+   怪物命中加值收藏
+   ========================= */
+
+function renderAttackPresets() {
+  const select = $("#attackPresetSelect");
+  if (!select) return;
+
+  select.innerHTML =
+    `<option value="">選擇怪物命中加值</option>` +
+    attackPresets.map((p, i) =>
+      `<option value="${i}">${escapeHtml(p.name)}（${escapeHtml(p.formula)}）</option>`
+    ).join("");
+
+  $("#deleteAttackPreset").disabled = true;
+}
+
+function saveAttackPreset() {
+  const name = $("#attackPresetName").value.trim();
+  const formula = $("#bonus").value.trim() || "0";
+
+  if (!name) return showError("請輸入怪物名稱");
+
+  try {
+    parseFormula(formula);
+  } catch (e) {
+    return showError(e.message);
+  }
+
+  attackPresets.push({ name, formula });
+  localStorage.setItem(ATTACK_STORE_KEY, JSON.stringify(attackPresets));
+
+  $("#attackPresetName").value = "";
+  renderAttackPresets();
+
+  $("#attackPresetSelect").value = String(attackPresets.length - 1);
+  $("#deleteAttackPreset").disabled = false;
+}
+
+function deleteAttackPreset() {
+  const index = $("#attackPresetSelect").value;
+  if (index === "") return;
+
+  attackPresets.splice(Number(index), 1);
+  localStorage.setItem(ATTACK_STORE_KEY, JSON.stringify(attackPresets));
+
+  renderAttackPresets();
+}
+
+/* =========================
+   傷害公式新增與編輯
+   ========================= */
 
 function savePreset() {
   const name = $("#presetName").value.trim();
@@ -562,8 +622,6 @@ function init() {
       <button data-tab="damage">✦ 傷害擲骰</button>
     </nav>
 
-    <!-- 命中檢定 -->
-
     <section id="hitPage" class="panel">
 
       <div class="section-title">
@@ -582,8 +640,33 @@ function init() {
         <button data-mode="disadvantage">劣勢</button>
       </div>
 
-      <label class="field-label" for="bonus">命中加值</label>
-      <input id="bonus" value="0" placeholder="例如：5 或 1d4+2" />
+      <label class="field-label" for="bonus">命中加值公式</label>
+      <input id="bonus" value="0" placeholder="例如：5、7 或 1d4+2" />
+
+      <div class="feat-box">
+        <div class="feat-title">
+          <b>怪物命中加值收藏</b>
+          <span>ATTACK PRESETS</span>
+        </div>
+
+        <select id="attackPresetSelect">
+          <option value="">選擇怪物命中加值</option>
+        </select>
+
+        <input id="attackPresetName" placeholder="名稱，例如：哥布林 +4" />
+
+        <button id="saveAttackPreset" class="save full">
+          儲存目前命中加值
+        </button>
+
+        <button id="deleteAttackPreset" class="mini danger full" disabled>
+          刪除選取預設
+        </button>
+
+        <p class="hint">
+          可為不同怪物儲存命中加值；選取後會自動填入上方公式。
+        </p>
+      </div>
 
       <div class="settings-grid">
         <div>
@@ -654,8 +737,6 @@ function init() {
       </p>
 
     </section>
-
-    <!-- 一般檢定 -->
 
     <section id="generalPage" class="panel" hidden>
 
@@ -780,8 +861,6 @@ function init() {
 
     </section>
 
-    <!-- 傷害擲骰 -->
-
     <section id="damagePage" class="panel" hidden>
 
       <div class="section-title">
@@ -834,8 +913,6 @@ function init() {
 
     </section>
 
-    <!-- 公式收藏 -->
-
     <section class="panel">
 
       <div class="section-title">
@@ -853,8 +930,6 @@ function init() {
       <div id="presets"></div>
 
     </section>
-
-    <!-- 擲骰紀錄 -->
 
     <section class="panel">
 
@@ -877,9 +952,30 @@ function init() {
   `;
 
   renderPresets();
+  renderAttackPresets();
   switchTab("hit");
 
   $("#hitRoll").addEventListener("click", doHitRoll);
+
+  $("#saveAttackPreset").addEventListener("click", saveAttackPreset);
+  $("#deleteAttackPreset").addEventListener("click", deleteAttackPreset);
+
+  $("#attackPresetSelect").addEventListener("change", () => {
+    const index = $("#attackPresetSelect").value;
+
+    if (index !== "" && attackPresets[Number(index)]) {
+      $("#bonus").value = attackPresets[Number(index)].formula;
+      $("#deleteAttackPreset").disabled = false;
+    } else {
+      $("#deleteAttackPreset").disabled = true;
+    }
+  });
+
+  $("#bonus").addEventListener("input", () => {
+    $("#attackPresetSelect").value = "";
+    $("#deleteAttackPreset").disabled = true;
+  });
+
   $("#quickDamageRoll").addEventListener("click", doQuickDamageRoll);
   $("#damageRoll").addEventListener("click", doDamageRoll);
   $("#generalRoll").addEventListener("click", doGeneralRoll);
@@ -972,11 +1068,25 @@ function init() {
 init();
 
 /* =========================
-   Owlbear Rodeo 廣播
+   Owlbear Rodeo 玩家名稱與廣播
    ========================= */
 
 OBR.onReady(async () => {
   ready = true;
+
+  try {
+    playerName = await OBR.player.getName() || "玩家";
+
+    OBR.player.onChange(async () => {
+      try {
+        playerName = await OBR.player.getName() || playerName;
+      } catch (error) {
+        console.warn("更新玩家名稱失敗", error);
+      }
+    });
+  } catch (error) {
+    console.warn("取得玩家名稱失敗", error);
+  }
 
   try {
     OBR.broadcast.onMessage(CHANNEL, event => {
