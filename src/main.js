@@ -28,7 +28,42 @@ function loadPresets() {
 
 function loadAttackPresets() {
   try {
-    return JSON.parse(localStorage.getItem(ATTACK_STORE_KEY) || "[]");
+    const saved = JSON.parse(
+      localStorage.getItem(ATTACK_STORE_KEY) || "[]"
+    );
+
+    if (!Array.isArray(saved)) return [];
+
+    let changed = false;
+
+    const result = saved.map(p => {
+      const name = String(p?.name || "");
+      let formula = String(p?.formula ?? "").trim();
+
+      // 修復舊版收藏：名稱有 +9，但公式錯誤地存成 0
+      if (!formula || formula === "0") {
+        const match = name.match(/([+-]\s*\d+)\s*$/);
+
+        if (match) {
+          formula = match[1].replace(/\s/g, "");
+          changed = true;
+        }
+      }
+
+      return {
+        name,
+        formula: formula || "0"
+      };
+    });
+
+    if (changed) {
+      localStorage.setItem(
+        ATTACK_STORE_KEY,
+        JSON.stringify(result)
+      );
+    }
+
+    return result;
   } catch {
     return [];
   }
@@ -36,6 +71,7 @@ function loadAttackPresets() {
 
 function parseFormula(input, critical = false) {
   const s = String(input || "").toLowerCase().replace(/\s+/g, "");
+
   if (!s || s.length > 100) {
     throw new Error("請輸入有效公式（最多 100 個字元）");
   }
@@ -82,6 +118,7 @@ function parseFormula(input, critical = false) {
 
       total += rolls.reduce((a, b) => a + b, 0) * sign;
       dice.push(...rolls.map(value => ({ value, sides, sign })));
+
       detail.push(
         `${sign < 0 ? "−" : "+"}${count}d${sides} [${rolls.join(", ")}]`
       );
@@ -314,9 +351,14 @@ function doGeneralRoll() {
    命中檢定
    ========================= */
 
-function doHitRoll() {
+function doHitRoll(presetName = "") {
   try {
     lastAttackRoll = rollD20();
+
+    if (presetName) {
+      lastAttackRoll.formula =
+        `${presetName}｜${lastAttackRoll.formula}`;
+    }
 
     pendingDamageBonus = 0;
     pendingCritical = false;
@@ -324,9 +366,11 @@ function doHitRoll() {
 
     announce(lastAttackRoll);
 
-    $("#hitRollHint").textContent = lastAttackRoll.criticalHit
-      ? "這次檢定達到爆擊範圍；若命中，可直接選擇武器擲傷害。"
-      : "擲骰完成。確認命中後，選擇武器公式即可直接擲傷害。";
+    $("#hitRollHint").textContent = presetName
+      ? `已擲出「${presetName}」命中檢定。`
+      : lastAttackRoll.criticalHit
+        ? "這次檢定達到爆擊範圍；若命中，可直接選擇武器擲傷害。"
+        : "擲骰完成。確認命中後，選擇武器公式即可直接擲傷害。";
 
   } catch (e) {
     showError(e.message);
@@ -500,13 +544,29 @@ function renderPresets() {
    命中加值收藏
    ========================= */
 
+function formatAttackPresetLabel(p) {
+  const name = String(p.name || "");
+  const formula = String(p.formula || "").trim();
+
+  if (!formula || formula === "0") return name;
+
+  if (name.includes(formula)) return name;
+
+  const displayFormula = /^[+-]/.test(formula)
+    ? formula
+    : /^\d+$/.test(formula)
+      ? `+${formula}`
+      : `（${formula}）`;
+
+  return `${name} ${displayFormula}`;
+}
+
 function renderAttackPresets() {
   $("#attackPresets").innerHTML = attackPresets.length
     ? attackPresets.map((p, i) => `
       <div class="preset">
         <button class="preset-roll" data-attack-roll="${i}">
-          <b>${escapeHtml(p.name)}</b>
-          <small>${escapeHtml(p.formula)}</small>
+          <b>${escapeHtml(formatAttackPresetLabel(p))}</b>
         </button>
         <button class="mini" data-attack-edit="${i}" aria-label="編輯">✎</button>
         <button class="mini danger" data-attack-delete="${i}" aria-label="刪除">×</button>
@@ -698,7 +758,7 @@ function init() {
         <div id="attackPresets"></div>
 
         <p class="hint">
-          點擊收藏項目即可套用命中加值，也可以編輯或刪除。
+          點擊收藏項目即可直接擲出命中檢定，也可以編輯或刪除。
         </p>
       </div>
 
@@ -1004,10 +1064,11 @@ function init() {
 
       if (!preset) return;
 
+      // 套用公式
       $("#bonus").value = preset.formula;
 
-      $("#hitRollHint").textContent =
-        `已套用命中收藏：${preset.name}`;
+      // 直接擲出 D20 + 收藏加值
+      doHitRoll(preset.name);
 
       return;
     }
@@ -1089,9 +1150,11 @@ function init() {
     const del = event.target.closest("[data-delete]");
 
     if (roll) {
-      $("#formula").value =
-        presets[Number(roll.dataset.roll)].formula;
+      const preset = presets[Number(roll.dataset.roll)];
 
+      if (!preset) return;
+
+      $("#formula").value = preset.formula;
       $("#critical").checked = false;
 
       switchTab("damage");
@@ -1101,6 +1164,8 @@ function init() {
     if (edit) {
       const i = Number(edit.dataset.edit);
       const preset = presets[i];
+
+      if (!preset) return;
 
       $("#presetName").value = preset.name;
       $("#presetFormula").value = preset.formula;
