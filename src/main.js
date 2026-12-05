@@ -645,7 +645,7 @@ function init() {
 
       <div class="feat-box">
         <div class="feat-title">
-          <b>怪物命中加值收藏</b>
+          <b>命中加值收藏</b>
           <span>ATTACK PRESETS</span>
         </div>
 
