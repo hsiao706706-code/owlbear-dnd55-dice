@@ -16,17 +16,26 @@ let pendingDamageBonus = 0;
 let pendingCritical = false;
 
 function loadPresets() {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); }
-  catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+  } catch {
+    return [];
+  }
 }
 
 function parseFormula(input, critical = false) {
   const s = String(input || "").toLowerCase().replace(/\s+/g, "");
-  if (!s || s.length > 100) throw new Error("請輸入有效公式（最多 100 個字元）");
+  if (!s || s.length > 100) {
+    throw new Error("請輸入有效公式（最多 100 個字元）");
+  }
+
   const tokens = s.match(/[+-]?[^+-]+/g);
   if (!tokens) throw new Error("公式格式錯誤");
 
-  let total = 0, dice = [], detail = [], diceCount = 0;
+  let total = 0;
+  let dice = [];
+  let detail = [];
+  let diceCount = 0;
 
   for (const raw of tokens) {
     const sign = raw[0] === "-" ? -1 : 1;
@@ -37,15 +46,23 @@ function parseFormula(input, critical = false) {
       let count = Number(dm[1] || 1);
       const sides = Number(dm[2]);
 
-      if (!Number.isInteger(count) || count < 1 || count > 100 ||
-          !Number.isInteger(sides) || sides < 2 || sides > 1000) {
+      if (
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > 100 ||
+        !Number.isInteger(sides) ||
+        sides < 2 ||
+        sides > 1000
+      ) {
         throw new Error("骰子數量需為 1–100，面數需為 2–1000");
       }
 
       if (critical) count *= 2;
       diceCount += count;
 
-      if (diceCount > 200) throw new Error("單次擲骰最多 200 顆骰子");
+      if (diceCount > 200) {
+        throw new Error("單次擲骰最多 200 顆骰子");
+      }
 
       const rolls = Array.from(
         { length: count },
@@ -54,7 +71,9 @@ function parseFormula(input, critical = false) {
 
       total += rolls.reduce((a, b) => a + b, 0) * sign;
       dice.push(...rolls.map(value => ({ value, sides, sign })));
-      detail.push(`${sign < 0 ? "−" : "+"}${count}d${sides} [${rolls.join(", ")}]`);
+      detail.push(
+        `${sign < 0 ? "−" : "+"}${count}d${sides} [${rolls.join(", ")}]`
+      );
 
     } else if (/^\d+$/.test(term)) {
       const n = Number(term);
@@ -121,7 +140,9 @@ function showError(message) {
 }
 
 function displayResult(result, who = "你", remote = false) {
-  const critText = result.critical ? " · 爆擊（傷害骰加倍）" : "";
+  const critText = result.critical
+    ? " · 爆擊（傷害骰加倍）"
+    : "";
 
   let d20Text = "";
 
@@ -286,24 +307,25 @@ function doHitRoll() {
   try {
     lastAttackRoll = rollD20();
 
+    // 新的攻擊檢定開始，清除上一擊的傷害狀態
+    pendingDamageBonus = 0;
+    pendingCritical = false;
+    updateDamageNotice();
+
     announce(lastAttackRoll);
 
     $("#markHit").disabled = false;
 
     $("#hitRollHint").textContent = lastAttackRoll.criticalHit
-      ? "這次檢定達到爆擊範圍；若命中，可在傷害頁使用爆擊傷害。"
-      : "擲骰完成。確認命中後，按下「確認命中」設定本次傷害。";
+      ? "這次檢定達到爆擊範圍；若命中，可直接選擇武器擲傷害。"
+      : "擲骰完成。確認命中後，可選擇武器公式直接擲傷害。";
 
   } catch (e) {
     showError(e.message);
   }
 }
 
-function markHit() {
-  if (!lastAttackRoll) {
-    return showError("請先進行攻擊檢定");
-  }
-
+function prepareHitDamage() {
   const isAction = $("#attackType").value === "action";
   const isHeavy = $("#heavyWeapon").checked;
   const pb = Number($("#proficiency").value);
@@ -313,12 +335,52 @@ function markHit() {
 
   $("#markHit").disabled = true;
 
+  updateDamageNotice();
+}
+
+function markHit() {
+  if (!lastAttackRoll) {
+    return showError("請先進行攻擊檢定");
+  }
+
+  prepareHitDamage();
+
   $("#hitRollHint").textContent = pendingDamageBonus
     ? `已確認命中！巨武器大師額外傷害 +${pendingDamageBonus}，已帶入傷害頁。`
     : "已確認命中！本次不符合巨武器大師條件，已帶入傷害頁。";
 
-  updateDamageNotice();
   switchTab("damage");
+}
+
+// 從命中頁直接選擇收藏公式並擲傷害
+function doQuickDamageRoll() {
+  if (!lastAttackRoll) {
+    return showError("請先進行攻擊檢定");
+  }
+
+  const index = $("#quickDamagePreset").value;
+
+  if (index === "") {
+    return showError("請先選擇武器／傷害公式");
+  }
+
+  const preset = presets[Number(index)];
+
+  if (!preset) {
+    return showError("找不到這個傷害公式，請重新選擇");
+  }
+
+  try {
+    prepareHitDamage();
+
+    rollDamageFormula(preset.formula, preset.name);
+
+    $("#hitRollHint").textContent =
+      `已確認命中，完成「${preset.name}」傷害擲骰。`;
+
+  } catch (e) {
+    showError(e.message);
+  }
 }
 
 function updateDamageNotice() {
@@ -344,6 +406,32 @@ function updateDamageNotice() {
    傷害擲骰
    ========================= */
 
+function rollDamageFormula(formula, label = "") {
+  const critical = $("#critical").checked || pendingCritical;
+
+  let combined = formula;
+
+  if (pendingDamageBonus) {
+    combined += `+${pendingDamageBonus}`;
+  }
+
+  const result = parseFormula(combined, critical);
+
+  result.formula =
+    (label ? `${label}｜` : "") +
+    formula +
+    (pendingDamageBonus
+      ? ` + 巨武器大師 ${pendingDamageBonus}`
+      : "");
+
+  announce(result);
+
+  pendingDamageBonus = 0;
+  pendingCritical = false;
+
+  updateDamageNotice();
+}
+
 function doDamageRoll() {
   try {
     const formula = $("#formula").value.trim();
@@ -352,25 +440,7 @@ function doDamageRoll() {
       throw new Error("請先輸入傷害公式");
     }
 
-    const critical = $("#critical").checked || pendingCritical;
-
-    let combined = formula;
-
-    if (pendingDamageBonus) {
-      combined += `+${pendingDamageBonus}`;
-    }
-
-    const result = parseFormula(combined, critical);
-
-    result.formula = formula +
-      (pendingDamageBonus ? ` + 巨武器大師 ${pendingDamageBonus}` : "");
-
-    announce(result);
-
-    pendingDamageBonus = 0;
-    pendingCritical = false;
-
-    updateDamageNotice();
+    rollDamageFormula(formula);
 
   } catch (e) {
     showError(e.message);
@@ -400,7 +470,29 @@ function appendDie(sides) {
    公式收藏
    ========================= */
 
+// 更新命中頁的武器傷害選單
+function renderQuickDamageOptions() {
+  const select = $("#quickDamagePreset");
+  if (!select) return;
+
+  const previous = select.value;
+
+  select.innerHTML =
+    `<option value="">選擇武器／傷害公式</option>` +
+    presets.map((p, i) =>
+      `<option value="${i}">${escapeHtml(p.name)}（${escapeHtml(p.formula)}）</option>`
+    ).join("");
+
+  if (previous !== "" && presets[Number(previous)]) {
+    select.value = previous;
+  }
+
+  $("#quickDamageRoll").disabled = presets.length === 0;
+}
+
 function renderPresets() {
+  renderQuickDamageOptions();
+
   $("#presets").innerHTML = presets.length
     ? presets.map((p, i) => `
       <div class="preset">
@@ -555,8 +647,28 @@ function init() {
 
       <button id="hitRoll" class="roll full">擲攻擊檢定</button>
 
+      <div class="quick-damage-box">
+        <label class="field-label" for="quickDamagePreset">
+          命中後選擇傷害
+        </label>
+
+        <div class="quick-damage-row">
+          <select id="quickDamagePreset">
+            <option value="">選擇武器／傷害公式</option>
+          </select>
+
+          <button id="quickDamageRoll" class="roll" disabled>
+            確認命中並擲傷害
+          </button>
+        </div>
+
+        <p class="hint">
+          擲完攻擊檢定並確認命中後，選擇武器公式即可直接擲傷害。
+        </p>
+      </div>
+
       <button id="markHit" class="confirm-hit full" disabled>
-        確認命中並前往傷害
+        確認命中並前往傷害頁
       </button>
 
       <p id="hitRollHint" class="hint">
@@ -791,6 +903,7 @@ function init() {
 
   $("#hitRoll").addEventListener("click", doHitRoll);
   $("#markHit").addEventListener("click", markHit);
+  $("#quickDamageRoll").addEventListener("click", doQuickDamageRoll);
   $("#damageRoll").addEventListener("click", doDamageRoll);
   $("#generalRoll").addEventListener("click", doGeneralRoll);
 
