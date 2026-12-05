@@ -500,27 +500,29 @@ function renderPresets() {
    命中加值收藏
    ========================= */
 
-function renderAttackPresets(selectedIndex = "") {
-  const select = $("#attackPresetSelect");
-  if (!select) return;
-
-  select.innerHTML =
-    `<option value="">選擇命中加值</option>` +
-    attackPresets.map((p, i) =>
-      `<option value="${i}">${escapeHtml(p.name)}（${escapeHtml(p.formula)}）</option>`
-    ).join("");
-
-  select.value = String(selectedIndex);
-
-  $("#deleteAttackPreset").disabled =
-    selectedIndex === "" || !attackPresets[Number(selectedIndex)];
+function renderAttackPresets() {
+  $("#attackPresets").innerHTML = attackPresets.length
+    ? attackPresets.map((p, i) => `
+      <div class="preset">
+        <button class="preset-roll" data-attack-roll="${i}">
+          <b>${escapeHtml(p.name)}</b>
+          <small>${escapeHtml(p.formula)}</small>
+        </button>
+        <button class="mini" data-attack-edit="${i}" aria-label="編輯">✎</button>
+        <button class="mini danger" data-attack-delete="${i}" aria-label="刪除">×</button>
+      </div>
+    `).join("")
+    : `<p class="empty">尚未建立命中加值</p>`;
 }
 
 function saveAttackPreset() {
   const name = $("#attackPresetName").value.trim();
-  const formula = $("#bonus").value.trim() || "0";
+  const formula = $("#attackPresetFormula").value.trim();
+  const editingValue = $("#editingAttackIndex").value;
 
-  if (!name) return showError("請輸入名稱");
+  if (!name || !formula) {
+    return showError("請填寫名稱與命中加值公式");
+  }
 
   try {
     parseFormula(formula);
@@ -528,28 +530,47 @@ function saveAttackPreset() {
     return showError(e.message);
   }
 
-  attackPresets.push({ name, formula });
-  localStorage.setItem(ATTACK_STORE_KEY, JSON.stringify(attackPresets));
+  if (editingValue !== "") {
+    const index = Number(editingValue);
 
-  $("#attackPresetName").value = "";
+    if (!Number.isInteger(index) || !attackPresets[index]) {
+      return showError("找不到要修改的命中收藏");
+    }
 
-  const newIndex = attackPresets.length - 1;
-  renderAttackPresets(newIndex);
-  $("#bonus").value = formula;
-}
-
-function deleteAttackPreset() {
-  const index = $("#attackPresetSelect").value;
-  if (index === "") return;
-
-  attackPresets.splice(Number(index), 1);
+    attackPresets[index] = { name, formula };
+  } else {
+    attackPresets.push({ name, formula });
+  }
 
   localStorage.setItem(
     ATTACK_STORE_KEY,
     JSON.stringify(attackPresets)
   );
 
-  renderAttackPresets("");
+  $("#attackPresetName").value = "";
+  $("#attackPresetFormula").value = "";
+  $("#editingAttackIndex").value = "";
+  $("#saveAttackPreset").textContent = "新增命中加值";
+
+  renderAttackPresets();
+}
+
+function deleteAttackPreset(index) {
+  if (!Number.isInteger(index) || !attackPresets[index]) return;
+
+  attackPresets.splice(index, 1);
+
+  localStorage.setItem(
+    ATTACK_STORE_KEY,
+    JSON.stringify(attackPresets)
+  );
+
+  $("#attackPresetName").value = "";
+  $("#attackPresetFormula").value = "";
+  $("#editingAttackIndex").value = "";
+  $("#saveAttackPreset").textContent = "新增命中加值";
+
+  renderAttackPresets();
 }
 
 /* =========================
@@ -652,26 +673,32 @@ function init() {
 
       <div class="feat-box">
         <div class="feat-title">
-          <b>命中加值收藏</b>
+          <b>命中收藏</b>
           <span>ATTACK PRESETS</span>
         </div>
 
-        <select id="attackPresetSelect">
-          <option value="">選擇命中加值</option>
-        </select>
+        <div class="preset-form">
+          <input
+            id="attackPresetName"
+            placeholder="項目名稱，例如：長劍攻擊"
+          />
 
-        <input id="attackPresetName" placeholder="名稱，例如：長劍 +4" />
+          <input
+            id="attackPresetFormula"
+            placeholder="命中加值，例如：5 或 1d4+2"
+          />
 
-        <button id="saveAttackPreset" class="save full">
-          儲存目前命中加值
-        </button>
+          <input id="editingAttackIndex" type="hidden" />
 
-        <button id="deleteAttackPreset" class="mini danger full" disabled>
-          刪除選取預設
-        </button>
+          <button id="saveAttackPreset" class="save">
+            新增命中加值
+          </button>
+        </div>
+
+        <div id="attackPresets"></div>
 
         <p class="hint">
-          可為不同單位儲存命中加值；選取後會自動填入上方公式。
+          點擊收藏項目即可套用命中加值，也可以編輯或刪除。
         </p>
       </div>
 
@@ -965,30 +992,44 @@ function init() {
   $("#hitRoll").addEventListener("click", doHitRoll);
 
   $("#saveAttackPreset").addEventListener("click", saveAttackPreset);
-  $("#deleteAttackPreset").addEventListener("click", deleteAttackPreset);
 
-  $("#attackPresetSelect").addEventListener("change", (event) => {
-    const index = event.target.value;
+  $("#attackPresets").addEventListener("click", event => {
+    const roll = event.target.closest("[data-attack-roll]");
+    const edit = event.target.closest("[data-attack-edit]");
+    const del = event.target.closest("[data-attack-delete]");
 
-    if (index === "") {
-      $("#deleteAttackPreset").disabled = true;
+    if (roll) {
+      const index = Number(roll.dataset.attackRoll);
+      const preset = attackPresets[index];
+
+      if (!preset) return;
+
+      $("#bonus").value = preset.formula;
+
+      $("#hitRollHint").textContent =
+        `已套用命中收藏：${preset.name}`;
+
       return;
     }
 
-    const preset = attackPresets[Number(index)];
+    if (edit) {
+      const index = Number(edit.dataset.attackEdit);
+      const preset = attackPresets[index];
 
-    if (!preset) {
-      $("#deleteAttackPreset").disabled = true;
+      if (!preset) return;
+
+      $("#attackPresetName").value = preset.name;
+      $("#attackPresetFormula").value = preset.formula;
+      $("#editingAttackIndex").value = index;
+      $("#saveAttackPreset").textContent = "儲存修改";
+
       return;
     }
 
-    $("#bonus").value = preset.formula;
-    $("#deleteAttackPreset").disabled = false;
-  });
-
-  $("#bonus").addEventListener("input", () => {
-    $("#attackPresetSelect").value = "";
-    $("#deleteAttackPreset").disabled = true;
+    if (del) {
+      const index = Number(del.dataset.attackDelete);
+      deleteAttackPreset(index);
+    }
   });
 
   $("#quickDamageRoll").addEventListener("click", doQuickDamageRoll);
