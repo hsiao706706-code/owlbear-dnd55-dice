@@ -1,1 +1,13 @@
-
+{
+  "name": "梟雄骰子・D&D 5.5E",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "description": "繁體中文 D&D 5.5E 擲骰面板，支援優勢、劣勢、手動爆擊與自訂公式。",
+  "author": "Custom Extension",
+  "action": {
+    "title": "梟雄骰子",
+    "popover": "https://hsiao706706-code.github.io/owlbear-dnd55-dice/",
+    "width": 380,
+    "height": 720
+  }
+}
