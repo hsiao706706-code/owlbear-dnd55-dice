@@ -314,11 +314,9 @@ function doHitRoll() {
 
     announce(lastAttackRoll);
 
-    $("#markHit").disabled = false;
-
     $("#hitRollHint").textContent = lastAttackRoll.criticalHit
       ? "這次檢定達到爆擊範圍；若命中，可直接選擇武器擲傷害。"
-      : "擲骰完成。確認命中後，可選擇武器公式直接擲傷害。";
+      : "擲骰完成。確認命中後，選擇武器公式即可直接擲傷害。";
 
   } catch (e) {
     showError(e.message);
@@ -333,23 +331,7 @@ function prepareHitDamage() {
   pendingDamageBonus = isAction && isHeavy ? pb : 0;
   pendingCritical = !!lastAttackRoll.criticalHit;
 
-  $("#markHit").disabled = true;
-
   updateDamageNotice();
-}
-
-function markHit() {
-  if (!lastAttackRoll) {
-    return showError("請先進行攻擊檢定");
-  }
-
-  prepareHitDamage();
-
-  $("#hitRollHint").textContent = pendingDamageBonus
-    ? `已確認命中！巨武器大師額外傷害 +${pendingDamageBonus}，已帶入傷害頁。`
-    : "已確認命中！本次不符合巨武器大師條件，已帶入傷害頁。";
-
-  switchTab("damage");
 }
 
 // 從命中頁直接選擇收藏公式並擲傷害
@@ -667,10 +649,6 @@ function init() {
         </p>
       </div>
 
-      <button id="markHit" class="confirm-hit full" disabled>
-        確認命中並前往傷害頁
-      </button>
-
       <p id="hitRollHint" class="hint">
         擲出攻擊檢定後，確認是否命中。
       </p>
@@ -902,7 +880,6 @@ function init() {
   switchTab("hit");
 
   $("#hitRoll").addEventListener("click", doHitRoll);
-  $("#markHit").addEventListener("click", markHit);
   $("#quickDamageRoll").addEventListener("click", doQuickDamageRoll);
   $("#damageRoll").addEventListener("click", doDamageRoll);
   $("#generalRoll").addEventListener("click", doGeneralRoll);
