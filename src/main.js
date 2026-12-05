@@ -1,3 +1,4 @@
+
 import OBR from "@owlbear-rodeo/sdk";
 import "./style.css";
 
@@ -101,7 +102,8 @@ function rollD20() {
     d20: rolls,
     kept,
     d20Mode: mode,
-    criticalHit: kept >= threshold,
+    criticalHit: kept >= threshold && kept !== 1,
+    naturalOne: kept === 1,
     formula: `${mode === "advantage" ? "優勢 " : mode === "disadvantage" ? "劣勢 " : ""}${rolls.length}d20${bonusText === "0" ? "" : "+" + bonusText}`
   };
 }
@@ -138,11 +140,19 @@ function displayResult(result, who = "你", remote = false) {
     d20Text = `D20：${rolls}（最終採用 ${result.kept}）`;
   }
 
-  const status = result.criticalHit
-    ? `<div class="result-tag crit">爆擊！</div>`
-    : "";
+  const status = result.naturalOne
+    ? `<div class="result-tag fail">大失敗！</div>`
+    : result.criticalHit
+      ? `<div class="result-tag crit">爆擊！</div>`
+      : "";
 
-  const html = `<article class="result ${remote ? "remote" : ""}">
+  const resultClass = result.naturalOne
+    ? " fail-result"
+    : result.criticalHit
+      ? " critical-result"
+      : "";
+
+  const html = `<article class="result ${remote ? "remote" : ""}${resultClass}">
     <div class="result-top">
       <b>${escapeHtml(who)}</b>
       <span>${remote ? "房間擲骰" : "擲骰結果"}</span>
@@ -186,6 +196,7 @@ function announce(result) {
       d20Mode: result.d20Mode || null,
       critical: !!result.critical,
       criticalHit: !!result.criticalHit,
+      naturalOne: !!result.naturalOne,
       at: Date.now()
     }, {
       destination: "REMOTE"
@@ -251,7 +262,8 @@ function doGeneralRoll() {
       kept,
       d20Mode: generalMode,
       critical: false,
-      criticalHit: false,
+      criticalHit: kept === 20,
+      naturalOne: kept === 1,
 
       formula: `${typeLabel}｜${label}｜${modeLabel}`,
 
@@ -890,7 +902,8 @@ OBR.onReady(async () => {
         kept: data.kept,
         d20Mode: data.d20Mode,
         critical: data.critical,
-        criticalHit: data.criticalHit
+        criticalHit: data.criticalHit,
+        naturalOne: data.naturalOne
       }, data.name || "房間玩家", true);
     });
 
