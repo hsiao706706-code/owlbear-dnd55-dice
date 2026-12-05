@@ -6,6 +6,7 @@
   "author": "Custom Extension",
   "action": {
     "title": "梟雄骰子",
+    "icon": "https://hsiao706706-code.github.io/owlbear-dnd55-dice/icon.svg",
     "popover": "https://hsiao706706-code.github.io/owlbear-dnd55-dice/",
     "width": 380,
     "height": 720
