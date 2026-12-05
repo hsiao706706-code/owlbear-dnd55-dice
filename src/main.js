@@ -500,7 +500,7 @@ function renderPresets() {
    命中加值收藏
    ========================= */
 
-function renderAttackPresets() {
+function renderAttackPresets(selectedIndex = "") {
   const select = $("#attackPresetSelect");
   if (!select) return;
 
@@ -510,7 +510,10 @@ function renderAttackPresets() {
       `<option value="${i}">${escapeHtml(p.name)}（${escapeHtml(p.formula)}）</option>`
     ).join("");
 
-  $("#deleteAttackPreset").disabled = true;
+  select.value = String(selectedIndex);
+
+  $("#deleteAttackPreset").disabled =
+    selectedIndex === "" || !attackPresets[Number(selectedIndex)];
 }
 
 function saveAttackPreset() {
@@ -529,10 +532,10 @@ function saveAttackPreset() {
   localStorage.setItem(ATTACK_STORE_KEY, JSON.stringify(attackPresets));
 
   $("#attackPresetName").value = "";
-  renderAttackPresets();
 
-  $("#attackPresetSelect").value = String(attackPresets.length - 1);
-  $("#deleteAttackPreset").disabled = false;
+  const newIndex = attackPresets.length - 1;
+  renderAttackPresets(newIndex);
+  $("#bonus").value = formula;
 }
 
 function deleteAttackPreset() {
@@ -540,9 +543,13 @@ function deleteAttackPreset() {
   if (index === "") return;
 
   attackPresets.splice(Number(index), 1);
-  localStorage.setItem(ATTACK_STORE_KEY, JSON.stringify(attackPresets));
 
-  renderAttackPresets();
+  localStorage.setItem(
+    ATTACK_STORE_KEY,
+    JSON.stringify(attackPresets)
+  );
+
+  renderAttackPresets("");
 }
 
 /* =========================
@@ -960,15 +967,23 @@ function init() {
   $("#saveAttackPreset").addEventListener("click", saveAttackPreset);
   $("#deleteAttackPreset").addEventListener("click", deleteAttackPreset);
 
-  $("#attackPresetSelect").addEventListener("change", () => {
-    const index = $("#attackPresetSelect").value;
+  $("#attackPresetSelect").addEventListener("change", (event) => {
+    const index = event.target.value;
 
-    if (index !== "" && attackPresets[Number(index)]) {
-      $("#bonus").value = attackPresets[Number(index)].formula;
-      $("#deleteAttackPreset").disabled = false;
-    } else {
+    if (index === "") {
       $("#deleteAttackPreset").disabled = true;
+      return;
     }
+
+    const preset = attackPresets[Number(index)];
+
+    if (!preset) {
+      $("#deleteAttackPreset").disabled = true;
+      return;
+    }
+
+    $("#bonus").value = preset.formula;
+    $("#deleteAttackPreset").disabled = false;
   });
 
   $("#bonus").addEventListener("input", () => {
