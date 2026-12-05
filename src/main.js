@@ -497,7 +497,7 @@ function renderPresets() {
 }
 
 /* =========================
-   怪物命中加值收藏
+   命中加值收藏
    ========================= */
 
 function renderAttackPresets() {
@@ -505,7 +505,7 @@ function renderAttackPresets() {
   if (!select) return;
 
   select.innerHTML =
-    `<option value="">選擇怪物命中加值</option>` +
+    `<option value="">選擇命中加值</option>` +
     attackPresets.map((p, i) =>
       `<option value="${i}">${escapeHtml(p.name)}（${escapeHtml(p.formula)}）</option>`
     ).join("");
@@ -517,7 +517,7 @@ function saveAttackPreset() {
   const name = $("#attackPresetName").value.trim();
   const formula = $("#bonus").value.trim() || "0";
 
-  if (!name) return showError("請輸入怪物名稱");
+  if (!name) return showError("請輸入名稱");
 
   try {
     parseFormula(formula);
@@ -612,7 +612,7 @@ function init() {
       <div>
         <div class="eyebrow">OWLBEAR RODEO · D&D 5.5E</div>
         <h1>梟雄骰子</h1>
-        <p>命運由骰子決定</p>
+        <p>由黑糖調教GPT製作</p>
       </div>
     </header>
 
