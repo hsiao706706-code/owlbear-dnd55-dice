@@ -10,7 +10,7 @@ header{display:flex;align-items:center;gap:13px;padding:4px 2px 15px;border-bott
 .eyebrow{font-size:9px;letter-spacing:2px;color:#c6a36b;font-weight:700}
 h1{font:800 24px "Noto Serif TC",serif;margin:1px 0;color:#f1dfbd;letter-spacing:2px}
 header p{margin:0;color:#9da0a1;font-size:11px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 12px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 12px}
 .tabs button{border:1px solid #66543d;border-radius:8px;padding:12px 5px;background:#22272d;color:#c9b99c;font:700 13px "Noto Serif TC",serif;cursor:pointer}
 .tabs button.active{background:linear-gradient(135deg,#795a32,#4d3b28);border-color:#d0a76b;color:#fff0d2;box-shadow:0 3px 12px #0004}
 .panel{border:1px solid #514735;background:linear-gradient(150deg,#272b30f5,#1e2329f5);border-radius:11px;padding:13px;margin:12px 0;box-shadow:0 7px 22px #0003}
