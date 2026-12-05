@@ -174,3 +174,42 @@ button:disabled {
 button.roll:active:not(:disabled) {
   box-shadow: 0 0 20px #d6a746aa;
 }
+
+/* 怪物命中加值收藏排版修正 */
+.feat-title {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.feat-title span {
+  white-space: nowrap;
+}
+
+/* 收藏區域的全寬按鈕 */
+.feat-box button.full {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  height: auto;
+  padding: 10px 12px;
+  margin-top: 7px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+/* 修正刪除選取預設按鈕 */
+.feat-box .mini.danger.full {
+  width: 100%;
+  height: auto;
+  min-height: 38px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.feat-box .mini.danger.full:disabled {
+  opacity: 0.4;
+}
