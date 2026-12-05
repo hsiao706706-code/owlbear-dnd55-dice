@@ -213,3 +213,39 @@ button.roll:active:not(:disabled) {
 .feat-box .mini.danger.full:disabled {
   opacity: 0.4;
 }
+/* 怪物命中加值收藏：強制橫向排版 */
+.feat-box .feat-title {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 8px !important;
+}
+
+.feat-box .feat-title b {
+  display: block !important;
+  white-space: nowrap !important;
+  writing-mode: horizontal-tb !important;
+  flex: 0 0 auto !important;
+  font-size: 13px !important;
+}
+
+.feat-box .feat-title span {
+  display: block !important;
+  white-space: nowrap !important;
+  writing-mode: horizontal-tb !important;
+  flex: 0 0 auto !important;
+  font-size: 9px !important;
+  margin-left: auto !important;
+}
+
+.feat-box select,
+.feat-box input,
+.feat-box button {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
