@@ -125,3 +125,52 @@ footer{text-align:center;color:#77766f;font-size:9px;letter-spacing:1px;padding:
   opacity: .4;
   cursor: not-allowed;
 }
+
+/* =========================
+   全域按鈕互動回饋
+   ========================= */
+
+/* 平常狀態 */
+button {
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
+  cursor: pointer;
+}
+
+/* 滑鼠移上去 */
+button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+/* 按下去 */
+button:active:not(:disabled) {
+  transform: scale(0.96);
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px #d6a74666;
+}
+
+/* 鍵盤操作時的焦點 */
+button:focus-visible {
+  outline: 2px solid #e5bd68;
+  outline-offset: 3px;
+}
+
+/* 禁用狀態 */
+button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+/* 骰子按鈕額外回饋 */
+.die:active:not(:disabled) {
+  transform: scale(0.9) rotate(-3deg);
+  box-shadow: 0 0 16px #d6a74699;
+}
+
+/* 主要擲骰按鈕 */
+button.roll:active:not(:disabled) {
+  box-shadow: 0 0 20px #d6a746aa;
+}
