@@ -6,8 +6,8 @@ const STORE_KEY = "xiaoxiong-dnd55-presets";
 const $ = (s) => document.querySelector(s);
 
 let mode = "normal";
+let generalMode = "normal";
 let visibility = "public";
-let activeTab = "hit";
 let ready = false;
 let presets = loadPresets();
 let lastAttackRoll = null;
@@ -26,47 +26,74 @@ function parseFormula(input, critical = false) {
   if (!tokens) throw new Error("公式格式錯誤");
 
   let total = 0, dice = [], detail = [], diceCount = 0;
+
   for (const raw of tokens) {
     const sign = raw[0] === "-" ? -1 : 1;
     const term = /^[+-]/.test(raw) ? raw.slice(1) : raw;
     const dm = term.match(/^(\d*)d(\d+)$/);
+
     if (dm) {
       let count = Number(dm[1] || 1);
       const sides = Number(dm[2]);
+
       if (!Number.isInteger(count) || count < 1 || count > 100 ||
           !Number.isInteger(sides) || sides < 2 || sides > 1000) {
         throw new Error("骰子數量需為 1–100，面數需為 2–1000");
       }
+
       if (critical) count *= 2;
       diceCount += count;
+
       if (diceCount > 200) throw new Error("單次擲骰最多 200 顆骰子");
-      const rolls = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+
+      const rolls = Array.from(
+        { length: count },
+        () => 1 + Math.floor(Math.random() * sides)
+      );
+
       total += rolls.reduce((a, b) => a + b, 0) * sign;
       dice.push(...rolls.map(value => ({ value, sides, sign })));
       detail.push(`${sign < 0 ? "−" : "+"}${count}d${sides} [${rolls.join(", ")}]`);
+
     } else if (/^\d+$/.test(term)) {
       const n = Number(term);
+
       if (n > 100000) throw new Error("固定加值過大");
+
       total += sign * n;
       detail.push(`${sign < 0 ? "−" : "+"}${n}`);
+
     } else {
       throw new Error(`無法辨識公式項目：${term}`);
     }
   }
-  return { total, dice, detail: detail.join(" "), formula: input, critical };
+
+  return {
+    total,
+    dice,
+    detail: detail.join(" "),
+    formula: input,
+    critical
+  };
 }
 
 function rollD20() {
   const bonusText = $("#bonus").value.trim() || "0";
   const bonus = parseFormula(bonusText);
-  const a = 1 + Math.floor(Math.random() * 20);
-  let rolls = [a];
-  if (mode !== "normal") rolls.push(1 + Math.floor(Math.random() * 20));
 
-  const kept = mode === "advantage" ? Math.max(...rolls)
-    : mode === "disadvantage" ? Math.min(...rolls) : rolls[0];
+  const rolls = [1 + Math.floor(Math.random() * 20)];
+
+  if (mode !== "normal") {
+    rolls.push(1 + Math.floor(Math.random() * 20));
+  }
+
+  const kept = mode === "advantage"
+    ? Math.max(...rolls)
+    : mode === "disadvantage"
+      ? Math.min(...rolls)
+      : rolls[0];
+
   const threshold = Number($("#critRange").value);
-  const criticalHit = kept >= threshold;
 
   return {
     ...bonus,
@@ -74,7 +101,7 @@ function rollD20() {
     d20: rolls,
     kept,
     d20Mode: mode,
-    criticalHit,
+    criticalHit: kept >= threshold,
     formula: `${mode === "advantage" ? "優勢 " : mode === "disadvantage" ? "劣勢 " : ""}${rolls.length}d20${bonusText === "0" ? "" : "+" + bonusText}`
   };
 }
@@ -83,185 +110,401 @@ function showError(message) {
   const el = $("#error");
   el.textContent = message;
   el.hidden = false;
+
   clearTimeout(showError.timer);
-  showError.timer = setTimeout(() => { el.hidden = true; }, 3500);
+
+  showError.timer = setTimeout(() => {
+    el.hidden = true;
+  }, 3500);
 }
 
 function displayResult(result, who = "你", remote = false) {
   const critText = result.critical ? " · 爆擊（傷害骰加倍）" : "";
+
   let d20Text = "";
+
   if (result.d20) {
-    const rolls = result.d20.map((value, index) => {
+    const rolls = result.d20.map(value => {
       const chosen = value === result.kept &&
-        (result.d20Mode === "normal" || (result.d20Mode === "advantage" && value === Math.max(...result.d20)) ||
-         (result.d20Mode === "disadvantage" && value === Math.min(...result.d20)));
+        (
+          result.d20Mode === "normal" ||
+          (result.d20Mode === "advantage" && value === Math.max(...result.d20)) ||
+          (result.d20Mode === "disadvantage" && value === Math.min(...result.d20))
+        );
+
       return `${value}${chosen ? " ✓採用" : ""}`;
     }).join(" / ");
+
     d20Text = `D20：${rolls}（最終採用 ${result.kept}）`;
   }
-  const status = result.criticalHit ? `<div class="result-tag crit">爆擊！</div>` : "";
+
+  const status = result.criticalHit
+    ? `<div class="result-tag crit">爆擊！</div>`
+    : "";
+
   const html = `<article class="result ${remote ? "remote" : ""}">
-    <div class="result-top"><b>${escapeHtml(who)}</b><span>${remote ? "房間擲骰" : "擲骰結果"}</span></div>
+    <div class="result-top">
+      <b>${escapeHtml(who)}</b>
+      <span>${remote ? "房間擲骰" : "擲骰結果"}</span>
+    </div>
     <div class="total">${result.total}</div>
     ${status}
     <div class="muted">${escapeHtml(result.formula || "")}${escapeHtml(critText)}</div>
     ${d20Text ? `<div class="detail">${escapeHtml(d20Text)}</div>` : ""}
     <div class="detail">${escapeHtml(result.detail || "無額外骰子")}</div>
   </article>`;
+
   $("#results").insertAdjacentHTML("afterbegin", html);
-  while ($("#results").children.length > 12) $("#results").lastElementChild.remove();
+
+  while ($("#results").children.length > 12) {
+    $("#results").lastElementChild.remove();
+  }
 }
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   }[c]));
 }
 
 function announce(result) {
   displayResult(result);
+
   if (visibility === "public" && ready) {
     OBR.broadcast.sendMessage(CHANNEL, {
-      type: "roll", name: "房間玩家", total: result.total, formula: result.formula,
-      detail: result.detail, d20: result.d20 || null, kept: result.kept ?? null,
-      d20Mode: result.d20Mode || null, critical: !!result.critical,
-      criticalHit: !!result.criticalHit, at: Date.now()
-    }, { destination: "REMOTE" }).catch(console.error);
+      type: "roll",
+      name: "房間玩家",
+      total: result.total,
+      formula: result.formula,
+      detail: result.detail,
+      d20: result.d20 || null,
+      kept: result.kept ?? null,
+      d20Mode: result.d20Mode || null,
+      critical: !!result.critical,
+      criticalHit: !!result.criticalHit,
+      at: Date.now()
+    }, {
+      destination: "REMOTE"
+    }).catch(console.error);
   }
 }
+
+/* =========================
+   一般檢定
+   ========================= */
+
+function doGeneralRoll() {
+  try {
+    const type = $("#generalType").value;
+    const selected = $("#generalAbility").selectedOptions[0];
+    const label = selected ? selected.textContent : "一般檢定";
+
+    const abilityMod = Number($("#abilityMod").value);
+    const proficiencyBonus = Number($("#generalPB").value);
+
+    const useProficiency = $("#generalProficiency").checked;
+    const bonusText = $("#generalBonus").value.trim() || "0";
+
+    if (!Number.isFinite(abilityMod) || !Number.isFinite(proficiencyBonus)) {
+      throw new Error("屬性加值與熟練加值請輸入有效數字");
+    }
+
+    if (proficiencyBonus < 0) {
+      throw new Error("熟練加值不能小於 0");
+    }
+
+    const extra = parseFormula(bonusText);
+
+    const rolls = [1 + Math.floor(Math.random() * 20)];
+
+    if (generalMode !== "normal") {
+      rolls.push(1 + Math.floor(Math.random() * 20));
+    }
+
+    const kept = generalMode === "advantage"
+      ? Math.max(...rolls)
+      : generalMode === "disadvantage"
+        ? Math.min(...rolls)
+        : rolls[0];
+
+    const proficiency = useProficiency ? proficiencyBonus : 0;
+
+    const typeLabel = type === "ability"
+      ? "屬性檢定"
+      : type === "save"
+        ? "豁免檢定"
+        : "技能檢定";
+
+    const modeLabel = generalMode === "advantage"
+      ? "優勢"
+      : generalMode === "disadvantage"
+        ? "劣勢"
+        : "一般";
+
+    announce({
+      total: kept + abilityMod + proficiency + extra.total,
+      d20: rolls,
+      kept,
+      d20Mode: generalMode,
+      critical: false,
+      criticalHit: false,
+
+      formula: `${typeLabel}｜${label}｜${modeLabel}`,
+
+      detail:
+        `屬性加值 ${abilityMod >= 0 ? "+" : ""}${abilityMod}` +
+        ` · 熟練 ${proficiency > 0 ? "+" : ""}${proficiency}` +
+        ` · 額外加值 ${bonusText}（${extra.detail}）`
+    });
+
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+/* =========================
+   命中檢定
+   ========================= */
 
 function doHitRoll() {
   try {
     lastAttackRoll = rollD20();
+
     announce(lastAttackRoll);
+
     $("#markHit").disabled = false;
+
     $("#hitRollHint").textContent = lastAttackRoll.criticalHit
       ? "這次檢定達到爆擊範圍；若命中，可在傷害頁使用爆擊傷害。"
       : "擲骰完成。確認命中後，按下「確認命中」設定本次傷害。";
-  } catch (e) { showError(e.message); }
+
+  } catch (e) {
+    showError(e.message);
+  }
 }
 
 function markHit() {
-  if (!lastAttackRoll) return showError("請先進行攻擊檢定");
+  if (!lastAttackRoll) {
+    return showError("請先進行攻擊檢定");
+  }
+
   const isAction = $("#attackType").value === "action";
   const isHeavy = $("#heavyWeapon").checked;
   const pb = Number($("#proficiency").value);
+
   pendingDamageBonus = isAction && isHeavy ? pb : 0;
   pendingCritical = !!lastAttackRoll.criticalHit;
+
   $("#markHit").disabled = true;
+
   $("#hitRollHint").textContent = pendingDamageBonus
     ? `已確認命中！巨武器大師額外傷害 +${pendingDamageBonus}，已帶入傷害頁。`
     : "已確認命中！本次不符合巨武器大師條件，已帶入傷害頁。";
+
   updateDamageNotice();
   switchTab("damage");
 }
 
 function updateDamageNotice() {
   const bits = [];
-  if (pendingDamageBonus) bits.push(`巨武器大師 +${pendingDamageBonus}`);
-  if (pendingCritical) bits.push("爆擊傷害：傷害骰加倍");
-  $("#damageNotice").textContent = bits.length ? `本次攻擊：${bits.join(" · ")}` : "尚未從命中頁帶入攻擊結果";
+
+  if (pendingDamageBonus) {
+    bits.push(`巨武器大師 +${pendingDamageBonus}`);
+  }
+
+  if (pendingCritical) {
+    bits.push("爆擊傷害：傷害骰加倍");
+  }
+
+  $("#damageNotice").textContent = bits.length
+    ? `本次攻擊：${bits.join(" · ")}`
+    : "尚未從命中頁帶入攻擊結果";
+
   $("#damageNotice").classList.toggle("active", bits.length > 0);
   $("#critical").checked = pendingCritical;
 }
 
+/* =========================
+   傷害擲骰
+   ========================= */
+
 function doDamageRoll() {
   try {
     const formula = $("#formula").value.trim();
-    if (!formula) throw new Error("請先輸入傷害公式");
+
+    if (!formula) {
+      throw new Error("請先輸入傷害公式");
+    }
+
     const critical = $("#critical").checked || pendingCritical;
+
     let combined = formula;
-    if (pendingDamageBonus) combined += `+${pendingDamageBonus}`;
+
+    if (pendingDamageBonus) {
+      combined += `+${pendingDamageBonus}`;
+    }
+
     const result = parseFormula(combined, critical);
-    result.formula = formula + (pendingDamageBonus ? ` + 巨武器大師 ${pendingDamageBonus}` : "");
+
+    result.formula = formula +
+      (pendingDamageBonus ? ` + 巨武器大師 ${pendingDamageBonus}` : "");
+
     announce(result);
+
     pendingDamageBonus = 0;
     pendingCritical = false;
+
     updateDamageNotice();
-  } catch (e) { showError(e.message); }
+
+  } catch (e) {
+    showError(e.message);
+  }
 }
 
 function appendDie(sides) {
   const input = $("#formula");
   const current = input.value.trim();
+
   const pattern = new RegExp(`(^|\\+)(\\d*)d${sides}$`, "i");
   const match = current.match(pattern);
+
   if (match) {
     const count = Number(match[2] || 1) + 1;
     input.value = current.replace(pattern, `$1${count}d${sides}`);
   } else {
-    input.value = current ? `${current}+1d${sides}` : `1d${sides}`;
+    input.value = current
+      ? `${current}+1d${sides}`
+      : `1d${sides}`;
   }
+
   input.focus();
 }
+
+/* =========================
+   公式收藏
+   ========================= */
 
 function renderPresets() {
   $("#presets").innerHTML = presets.length
     ? presets.map((p, i) => `
       <div class="preset">
-        <button class="preset-roll" data-roll="${i}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.formula)}</small></button>
+        <button class="preset-roll" data-roll="${i}">
+          <b>${escapeHtml(p.name)}</b>
+          <small>${escapeHtml(p.formula)}</small>
+        </button>
         <button class="mini" data-edit="${i}" aria-label="編輯">✎</button>
         <button class="mini danger" data-delete="${i}" aria-label="刪除">×</button>
-      </div>`).join("")
+      </div>
+    `).join("")
     : `<p class="empty">尚未建立自訂公式</p>`;
 }
 
 function savePreset() {
   const name = $("#presetName").value.trim();
   const formula = $("#presetFormula").value.trim();
-  if (!name || !formula) return showError("請填寫名稱與公式");
-  try { parseFormula(formula); } catch (e) { return showError(e.message); }
+
+  if (!name || !formula) {
+    return showError("請填寫名稱與公式");
+  }
+
+  try {
+    parseFormula(formula);
+  } catch (e) {
+    return showError(e.message);
+  }
+
   const index = Number($("#editingIndex").value);
-  if ($("#editingIndex").value !== "" && Number.isInteger(index) && index >= 0) {
+
+  if (
+    $("#editingIndex").value !== "" &&
+    Number.isInteger(index) &&
+    index >= 0
+  ) {
     presets[index] = { name, formula };
   } else {
     presets.push({ name, formula });
   }
+
   localStorage.setItem(STORE_KEY, JSON.stringify(presets));
+
   $("#presetName").value = "";
   $("#presetFormula").value = "";
   $("#editingIndex").value = "";
   $("#savePreset").textContent = "新增項目";
+
   renderPresets();
 }
 
+/* =========================
+   分頁切換
+   ========================= */
+
 function switchTab(tab) {
-  activeTab = tab;
   document.querySelectorAll("[data-tab]").forEach(button => {
     button.classList.toggle("active", button.dataset.tab === tab);
   });
+
   $("#hitPage").hidden = tab !== "hit";
+  $("#generalPage").hidden = tab !== "general";
   $("#damagePage").hidden = tab !== "damage";
 }
+
+/* =========================
+   初始化介面
+   ========================= */
 
 function init() {
   $("#app").innerHTML = `
   <main class="shell">
+
     <header>
       <div class="sigil">✦</div>
-      <div><div class="eyebrow">OWLBEAR RODEO · D&D 5.5E</div><h1>梟雄骰子</h1><p>命運由骰子決定</p></div>
+      <div>
+        <div class="eyebrow">OWLBEAR RODEO · D&D 5.5E</div>
+        <h1>梟雄骰子</h1>
+        <p>命運由骰子決定</p>
+      </div>
     </header>
 
     <nav class="tabs">
       <button data-tab="hit" class="active">⚔ 命中檢定</button>
+      <button data-tab="general">🎲 一般檢定</button>
       <button data-tab="damage">✦ 傷害擲骰</button>
     </nav>
 
+    <!-- 命中檢定 -->
+
     <section id="hitPage" class="panel">
-      <div class="section-title"><span>攻擊檢定</span><i>ATTACK ROLL</i></div>
-      <div class="section-title compact"><span>D20 檢定模式</span><i>CHECK MODE</i></div>
+
+      <div class="section-title">
+        <span>攻擊檢定</span>
+        <i>ATTACK ROLL</i>
+      </div>
+
+      <div class="section-title compact">
+        <span>D20 檢定模式</span>
+        <i>CHECK MODE</i>
+      </div>
+
       <div class="segmented">
         <button data-mode="normal" class="active">一般</button>
         <button data-mode="advantage">優勢</button>
         <button data-mode="disadvantage">劣勢</button>
       </div>
+
       <label class="field-label" for="bonus">命中加值</label>
       <input id="bonus" value="0" placeholder="例如：5 或 1d4+2" />
+
       <div class="settings-grid">
         <div>
           <label class="field-label" for="critRange">自訂爆擊最低點</label>
           <input id="critRange" type="number" min="1" max="20" value="20" />
         </div>
+
         <div>
           <label class="field-label" for="attackType">攻擊類型</label>
           <select id="attackType">
@@ -271,56 +514,265 @@ function init() {
           </select>
         </div>
       </div>
+
       <div class="feat-box">
-        <div class="feat-title"><b>巨武器大師</b><span>HEAVY WEAPON MASTER</span></div>
-        <label class="toggle-line"><input id="heavyWeapon" type="checkbox" /> 本次使用的武器具有「重型」標籤</label>
+        <div class="feat-title">
+          <b>巨武器大師</b>
+          <span>HEAVY WEAPON MASTER</span>
+        </div>
+
+        <label class="toggle-line">
+          <input id="heavyWeapon" type="checkbox" />
+          本次使用的武器具有「重型」標籤
+        </label>
+
         <label class="field-label" for="proficiency">角色熟練加值</label>
+
         <select id="proficiency">
-          <option value="2">+2</option><option value="3" selected>+3</option>
-          <option value="4">+4</option><option value="5">+5</option><option value="6">+6</option>
+          <option value="2">+2</option>
+          <option value="3" selected>+3</option>
+          <option value="4">+4</option>
+          <option value="5">+5</option>
+          <option value="6">+6</option>
         </select>
-        <p class="hint">僅在攻擊動作命中時套用；附贈動作與反應攻擊不會觸發。</p>
+
+        <p class="hint">
+          僅在攻擊動作命中時套用；附贈動作與反應攻擊不會觸發。
+        </p>
       </div>
+
       <button id="hitRoll" class="roll full">擲攻擊檢定</button>
-      <button id="markHit" class="confirm-hit full" disabled>確認命中並前往傷害</button>
-      <p id="hitRollHint" class="hint">擲出攻擊檢定後，確認是否命中。</p>
+
+      <button id="markHit" class="confirm-hit full" disabled>
+        確認命中並前往傷害
+      </button>
+
+      <p id="hitRollHint" class="hint">
+        擲出攻擊檢定後，確認是否命中。
+      </p>
+
     </section>
+
+    <!-- 一般檢定 -->
+
+    <section id="generalPage" class="panel" hidden>
+
+      <div class="section-title">
+        <span>一般檢定</span>
+        <i>GENERAL CHECK</i>
+      </div>
+
+      <label class="field-label" for="generalType">檢定類型</label>
+
+      <select id="generalType">
+        <option value="ability">屬性檢定</option>
+        <option value="save">豁免檢定</option>
+        <option value="skill" selected>技能檢定</option>
+      </select>
+
+      <label class="field-label" for="generalAbility">
+        選擇屬性或技能
+      </label>
+
+      <select id="generalAbility">
+
+        <optgroup label="力量">
+          <option value="strength">力量</option>
+          <option value="athletics">運動</option>
+        </optgroup>
+
+        <optgroup label="敏捷">
+          <option value="dexterity">敏捷</option>
+          <option value="acrobatics">特技</option>
+          <option value="sleight">巧手</option>
+          <option value="stealth">隱匿</option>
+        </optgroup>
+
+        <optgroup label="體質">
+          <option value="constitution">體質</option>
+        </optgroup>
+
+        <optgroup label="智力">
+          <option value="intelligence">智力</option>
+          <option value="arcana">奧秘</option>
+          <option value="history">歷史</option>
+          <option value="investigation">調查</option>
+          <option value="nature">自然</option>
+          <option value="religion">宗教</option>
+        </optgroup>
+
+        <optgroup label="感知">
+          <option value="wisdom">感知</option>
+          <option value="animal">馴獸</option>
+          <option value="insight">洞悉</option>
+          <option value="medicine">醫藥</option>
+          <option value="perception">察覺</option>
+          <option value="survival">生存</option>
+        </optgroup>
+
+        <optgroup label="魅力">
+          <option value="charisma">魅力</option>
+          <option value="deception">欺瞞</option>
+          <option value="intimidation">威嚇</option>
+          <option value="performance">表演</option>
+          <option value="persuasion">遊說</option>
+        </optgroup>
+
+      </select>
+
+      <div class="settings-grid">
+
+        <div>
+          <label class="field-label" for="abilityMod">屬性加值</label>
+          <input id="abilityMod" type="number" value="0" step="1" />
+        </div>
+
+        <div>
+          <label class="field-label" for="generalPB">熟練加值</label>
+          <input id="generalPB" type="number" value="2" min="0" step="1" />
+        </div>
+
+      </div>
+
+      <label class="toggle-line">
+        <input id="generalProficiency" type="checkbox" />
+        本次檢定加入熟練加值
+      </label>
+
+      <label class="field-label" for="generalBonus">
+        其他加值／減值
+      </label>
+
+      <input
+        id="generalBonus"
+        value="0"
+        placeholder="例如：2 或 1d4+1"
+      />
+
+      <div class="section-title compact">
+        <span>D20 檢定模式</span>
+        <i>CHECK MODE</i>
+      </div>
+
+      <div class="segmented">
+        <button type="button" data-general-mode="normal" class="active">
+          一般
+        </button>
+
+        <button type="button" data-general-mode="advantage">
+          優勢
+        </button>
+
+        <button type="button" data-general-mode="disadvantage">
+          劣勢
+        </button>
+      </div>
+
+      <button id="generalRoll" class="roll full">
+        擲一般檢定
+      </button>
+
+      <p class="hint">
+        屬性加值與熟練加值由你手動輸入；結果會顯示在下方擲骰紀錄。
+      </p>
+
+    </section>
+
+    <!-- 傷害擲骰 -->
 
     <section id="damagePage" class="panel" hidden>
-      <div class="section-title"><span>傷害骰</span><i>DAMAGE ROLL</i></div>
-      <div id="damageNotice" class="damage-notice">尚未從命中頁帶入攻擊結果</div>
-      <div class="section-title compact"><span>基礎骰子</span><i>SELECT DICE</i></div>
-      <div class="dice-grid">
-        ${["D4","D6","D8","D10","D12","D20","D100"].map(d => `<button class="die" data-die="${d}">${d}</button>`).join("")}
+
+      <div class="section-title">
+        <span>傷害骰</span>
+        <i>DAMAGE ROLL</i>
       </div>
-      <div class="section-title compact"><span>自訂傷害公式</span><i>CUSTOM FORMULA</i></div>
+
+      <div id="damageNotice" class="damage-notice">
+        尚未從命中頁帶入攻擊結果
+      </div>
+
+      <div class="section-title compact">
+        <span>基礎骰子</span>
+        <i>SELECT DICE</i>
+      </div>
+
+      <div class="dice-grid">
+        ${["D4","D6","D8","D10","D12","D20","D100"].map(d =>
+          `<button class="die" data-die="${d}">${d}</button>`
+        ).join("")}
+      </div>
+
+      <div class="section-title compact">
+        <span>自訂傷害公式</span>
+        <i>CUSTOM FORMULA</i>
+      </div>
+
       <input id="formula" placeholder="例如：1d8+1d6+4" />
-      <label class="toggle-line critical-toggle"><input id="critical" type="checkbox" /> 手動爆擊（傷害骰數量加倍）</label>
-      <p class="hint">爆擊只會加倍傷害骰，不會加倍固定加值；巨武器大師加值也只加一次。</p>
+
+      <label class="toggle-line critical-toggle">
+        <input id="critical" type="checkbox" />
+        手動爆擊（傷害骰數量加倍）
+      </label>
+
+      <p class="hint">
+        爆擊只會加倍傷害骰，不會加倍固定加值；巨武器大師加值也只加一次。
+      </p>
+
       <div class="controls">
-        <label class="visibility"><span>結果</span><select id="visibility"><option value="public">公開給房間</option><option value="private">私人（僅自己）</option></select></label>
+        <label class="visibility">
+          <span>結果</span>
+          <select id="visibility">
+            <option value="public">公開給房間</option>
+            <option value="private">私人（僅自己）</option>
+          </select>
+        </label>
+
         <button id="damageRoll" class="roll">擲傷害！</button>
       </div>
+
     </section>
 
+    <!-- 公式收藏 -->
+
     <section class="panel">
-      <div class="section-title"><span>我的公式收藏</span><i>MY PRESETS</i></div>
+
+      <div class="section-title">
+        <span>我的公式收藏</span>
+        <i>MY PRESETS</i>
+      </div>
+
       <div class="preset-form">
         <input id="presetName" placeholder="項目名稱，例如：長劍傷害" />
         <input id="presetFormula" placeholder="公式，例如：1d8+4" />
         <input id="editingIndex" type="hidden" />
         <button id="savePreset" class="save">新增項目</button>
       </div>
+
       <div id="presets"></div>
+
     </section>
 
+    <!-- 擲骰紀錄 -->
+
     <section class="panel">
-      <div class="section-title"><span>擲骰紀錄</span><i>ROLL HISTORY</i></div>
-      <div id="results"><p class="empty">尚未擲骰，等待命運降臨……</p></div>
+
+      <div class="section-title">
+        <span>擲骰紀錄</span>
+        <i>ROLL HISTORY</i>
+      </div>
+
+      <div id="results">
+        <p class="empty">尚未擲骰，等待命運降臨……</p>
+      </div>
+
     </section>
+
     <p id="error" class="error" hidden></p>
+
     <footer>梟雄骰子 · 繁體中文 · D&D 5.5E</footer>
-  </main>`;
+
+  </main>
+  `;
 
   renderPresets();
   switchTab("hit");
@@ -328,23 +780,47 @@ function init() {
   $("#hitRoll").addEventListener("click", doHitRoll);
   $("#markHit").addEventListener("click", markHit);
   $("#damageRoll").addEventListener("click", doDamageRoll);
-  $("#visibility").addEventListener("change", e => visibility = e.target.value);
+  $("#generalRoll").addEventListener("click", doGeneralRoll);
+
+  $("#visibility").addEventListener("change", e => {
+    visibility = e.target.value;
+  });
 
   document.querySelectorAll("[data-tab]").forEach(button =>
-    button.addEventListener("click", () => switchTab(button.dataset.tab)));
+    button.addEventListener("click", () => {
+      switchTab(button.dataset.tab);
+    })
+  );
 
   document.querySelectorAll("[data-mode]").forEach(button =>
     button.addEventListener("click", () => {
       mode = button.dataset.mode;
+
       document.querySelectorAll("[data-mode]").forEach(item =>
-        item.classList.toggle("active", item === button));
-    }));
+        item.classList.toggle("active", item === button)
+      );
+    })
+  );
+
+  document.querySelectorAll("[data-general-mode]").forEach(button =>
+    button.addEventListener("click", () => {
+      generalMode = button.dataset.generalMode;
+
+      document.querySelectorAll("[data-general-mode]").forEach(item =>
+        item.classList.toggle("active", item === button)
+      );
+    })
+  );
 
   document.querySelectorAll("[data-die]").forEach(button =>
-    button.addEventListener("click", () => appendDie(Number(button.dataset.die.slice(1)))));
+    button.addEventListener("click", () => {
+      appendDie(Number(button.dataset.die.slice(1)));
+    })
+  );
 
   $("#critRange").addEventListener("change", () => {
     const value = Number($("#critRange").value);
+
     if (!Number.isInteger(value) || value < 1 || value > 20) {
       $("#critRange").value = 20;
       showError("爆擊最低點必須介於 1 到 20");
@@ -352,26 +828,40 @@ function init() {
   });
 
   $("#savePreset").addEventListener("click", savePreset);
+
   $("#presets").addEventListener("click", event => {
     const roll = event.target.closest("[data-roll]");
     const edit = event.target.closest("[data-edit]");
     const del = event.target.closest("[data-delete]");
+
     if (roll) {
-      $("#formula").value = presets[Number(roll.dataset.roll)].formula;
+      $("#formula").value =
+        presets[Number(roll.dataset.roll)].formula;
+
       $("#critical").checked = false;
+
       switchTab("damage");
       doDamageRoll();
     }
+
     if (edit) {
-      const i = Number(edit.dataset.edit), preset = presets[i];
+      const i = Number(edit.dataset.edit);
+      const preset = presets[i];
+
       $("#presetName").value = preset.name;
       $("#presetFormula").value = preset.formula;
       $("#editingIndex").value = i;
       $("#savePreset").textContent = "儲存修改";
     }
+
     if (del) {
       presets.splice(Number(del.dataset.delete), 1);
-      localStorage.setItem(STORE_KEY, JSON.stringify(presets));
+
+      localStorage.setItem(
+        STORE_KEY,
+        JSON.stringify(presets)
+      );
+
       renderPresets();
     }
   });
@@ -379,18 +869,31 @@ function init() {
 
 init();
 
+/* =========================
+   Owlbear Rodeo 廣播
+   ========================= */
+
 OBR.onReady(async () => {
   ready = true;
+
   try {
     OBR.broadcast.onMessage(CHANNEL, event => {
       const data = event.data;
+
       if (!data || data.type !== "roll") return;
+
       displayResult({
-        total: data.total, formula: data.formula, detail: data.detail,
-        d20: data.d20, kept: data.kept, d20Mode: data.d20Mode,
-        critical: data.critical, criticalHit: data.criticalHit
+        total: data.total,
+        formula: data.formula,
+        detail: data.detail,
+        d20: data.d20,
+        kept: data.kept,
+        d20Mode: data.d20Mode,
+        critical: data.critical,
+        criticalHit: data.criticalHit
       }, data.name || "房間玩家", true);
     });
+
   } catch (error) {
     console.warn("Broadcast 初始化失敗", error);
   }
