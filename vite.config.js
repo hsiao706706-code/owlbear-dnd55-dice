@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "./"
+  base: "/owlbear-dnd55-dice/"
 });
