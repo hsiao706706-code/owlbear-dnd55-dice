@@ -68,3 +68,32 @@ input:focus,select:focus{border-color:#c49a5c}
 .result-tag.crit{background:#69402f;color:#ffd4a3;border:1px solid #b67b4e}
 .error{color:#ffb4a8;background:#572c2a;padding:8px;border-radius:6px;font-size:11px;margin:10px 0}
 footer{text-align:center;color:#77766f;font-size:9px;letter-spacing:1px;padding:6px}
+/* D20 爆擊：金色 */
+.result.critical-result {
+  border: 1px solid #d6a746;
+  background: linear-gradient(145deg, #403522, #252a30);
+  box-shadow: 0 0 14px #d6a74644;
+}
+
+.result.critical-result .total {
+  color: #ffd875;
+  text-shadow: 0 0 12px #d6a74688;
+}
+
+/* D20 大失敗：紅色 */
+.result.fail-result {
+  border: 1px solid #bd514b;
+  background: linear-gradient(145deg, #402523, #252a30);
+  box-shadow: 0 0 14px #bd514b44;
+}
+
+.result.fail-result .total {
+  color: #ff7770;
+  text-shadow: 0 0 12px #bd514b88;
+}
+
+.result-tag.fail {
+  background: #642d2b;
+  color: #ffaaa3;
+  border: 1px solid #bd514b;
+}
