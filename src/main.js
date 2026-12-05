@@ -650,10 +650,10 @@ function init() {
         </div>
 
         <select id="attackPresetSelect">
-          <option value="">選擇怪物命中加值</option>
+          <option value="">選擇命中加值</option>
         </select>
 
-        <input id="attackPresetName" placeholder="名稱，例如：哥布林 +4" />
+        <input id="attackPresetName" placeholder="名稱，例如：長劍 +4" />
 
         <button id="saveAttackPreset" class="save full">
           儲存目前命中加值
@@ -664,7 +664,7 @@ function init() {
         </button>
 
         <p class="hint">
-          可為不同怪物儲存命中加值；選取後會自動填入上方公式。
+          可為不同單位儲存命中加值；選取後會自動填入上方公式。
         </p>
       </div>
 
