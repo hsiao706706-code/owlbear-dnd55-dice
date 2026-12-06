@@ -845,7 +845,39 @@ function init() {
       <button data-tab="combat">⚔ 命中與傷害</button>
     </nav>
 
-    <section id="generalPage" class="panel">
+       <section id="generalPage" class="panel">
+
+      <!-- 基礎擲骰 -->
+      <div class="section-title compact">
+        <span>基礎擲骰</span>
+        <i>BASIC DICE</i>
+      </div>
+
+      <div class="dice-grid">
+        ${["D4","D6","D8","D10","D12","D20","D100"].map(d =>
+          `<button class="die" data-die="${d}">${d}</button>`
+        ).join("")}
+      </div>
+
+      <label class="field-label" for="generalDiceFormula">
+        自訂基礎骰公式
+      </label>
+
+      <div class="inline-roll-form">
+        <input
+          id="generalDiceFormula"
+          placeholder="例如：2d6+3"
+        />
+        <button id="generalDiceRoll" class="roll">
+          擲骰
+        </button>
+      </div>
+
+      <p class="hint">
+        點選骰子按鈕可累加骰數；也可以直接輸入公式。
+      </p>
+
+      <!-- 六大屬性調整值 -->
       <div class="section-title">
         <span>六大屬性調整值</span>
         <i>ABILITY MODIFIERS</i>
@@ -869,123 +901,7 @@ function init() {
         `).join("")}
       </div>
 
-      <div class="section-title compact">
-        <span>一般檢定</span>
-        <i>GENERAL CHECK</i>
-      </div>
-
-      <label class="field-label" for="generalType">
-        檢定類型
-      </label>
-
-      <select id="generalType">
-        <option value="ability">屬性檢定</option>
-        <option value="save">豁免檢定</option>
-        <option value="skill" selected>技能檢定</option>
-      </select>
-
-      <label class="field-label spaced-label" for="generalAbility">
-        選擇屬性或技能
-      </label>
-
-      <select id="generalAbility">
-        <optgroup label="力量">
-          <option value="strength">力量</option>
-          <option value="athletics">運動</option>
-        </optgroup>
-
-        <optgroup label="敏捷">
-          <option value="dexterity">敏捷</option>
-          <option value="acrobatics">特技</option>
-          <option value="sleight">巧手</option>
-          <option value="stealth">隱匿</option>
-        </optgroup>
-
-        <optgroup label="體質">
-          <option value="constitution">體質</option>
-        </optgroup>
-
-        <optgroup label="智力">
-          <option value="intelligence">智力</option>
-          <option value="arcana">奧秘</option>
-          <option value="history">歷史</option>
-          <option value="investigation">調查</option>
-          <option value="nature">自然</option>
-          <option value="religion">宗教</option>
-        </optgroup>
-
-        <optgroup label="感知">
-          <option value="wisdom">感知</option>
-          <option value="animal">馴獸</option>
-          <option value="insight">洞悉</option>
-          <option value="medicine">醫藥</option>
-          <option value="perception">察覺</option>
-          <option value="survival">生存</option>
-        </optgroup>
-
-        <optgroup label="魅力">
-          <option value="charisma">魅力</option>
-          <option value="deception">欺瞞</option>
-          <option value="intimidation">威嚇</option>
-          <option value="performance">表演</option>
-          <option value="persuasion">遊說</option>
-        </optgroup>
-      </select>
-
-      <div class="settings-grid">
-        <div>
-          <label class="field-label" for="generalPB">
-            熟練加值
-          </label>
-          <input
-            id="generalPB"
-            type="number"
-            value="2"
-            min="0"
-            step="1"
-          />
-        </div>
-
-        <div>
-          <label class="field-label">熟練設定</label>
-          <label class="toggle-line compact-toggle">
-            <input id="generalProficiency" type="checkbox" />
-            加入熟練加值
-          </label>
-        </div>
-      </div>
-
-      <label class="field-label" for="generalBonus">
-        其他加值／減值
-      </label>
-
-      <input
-        id="generalBonus"
-        value="0"
-        placeholder="例如：2 或 1d4+1"
-      />
-
-      <div class="section-title compact">
-        <span>D20 檢定模式</span>
-        <i>CHECK MODE</i>
-      </div>
-
-      <div class="segmented">
-        <button type="button" data-general-mode="normal" class="active">
-          一般
-        </button>
-
-        <button type="button" data-general-mode="advantage">
-          優勢
-        </button>
-
-        <button type="button" data-general-mode="disadvantage">
-          劣勢
-        </button>
-      </div>
-
-      <button id="generalRoll" class="roll full">
-        擲一般檢定
+      <!-- 一般檢定 -->
       </button>
 
       <div class="section-title compact">
