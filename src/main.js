@@ -1,3 +1,4 @@
+
 import OBR from "@owlbear-rodeo/sdk";
 import "./style.css";
 
@@ -1158,6 +1159,22 @@ function init() {
             </div>
           </div>
 
+          <button id="hitRoll" class="roll full">
+            擲攻擊檢定
+          </button>
+
+          <p id="hitRollHint" class="hint">
+            擲出攻擊檢定後，確認是否命中。
+          </p>
+        </section>
+
+        <section class="combat-side">
+          <div class="combat-side-title">✦ 傷害擲骰</div>
+
+          <div id="damageNotice" class="damage-notice">
+            尚未從命中頁帶入攻擊結果
+          </div>
+
           <div class="feat-box">
             <div class="feat-title">
               <b>巨武器大師</b>
@@ -1184,22 +1201,6 @@ function init() {
             <p class="hint">
               僅在攻擊動作命中時套用；附贈動作與反應攻擊不會觸發。
             </p>
-          </div>
-
-          <button id="hitRoll" class="roll full">
-            擲攻擊檢定
-          </button>
-
-          <p id="hitRollHint" class="hint">
-            擲出攻擊檢定後，確認是否命中。
-          </p>
-        </section>
-
-        <section class="combat-side">
-          <div class="combat-side-title">✦ 傷害擲骰</div>
-
-          <div id="damageNotice" class="damage-notice">
-            尚未從命中頁帶入攻擊結果
           </div>
 
           <label class="field-label" for="formula">
@@ -1286,6 +1287,19 @@ function init() {
   updateGeneralOptions();
 
   $("#generalType").addEventListener("change", updateGeneralOptions);
+
+  // 熟練與專精互斥：勾選其中一項時，自動取消另一項
+  $("#generalProficiency").addEventListener("change", () => {
+    if ($("#generalProficiency").checked) {
+      $("#generalExpertise").checked = false;
+    }
+  });
+
+  $("#generalExpertise").addEventListener("change", () => {
+    if ($("#generalExpertise").checked) {
+      $("#generalProficiency").checked = false;
+    }
+  });
 
   ABILITY_KEYS.forEach(key => {
     $(`#ability-${key}`).addEventListener(
