@@ -590,12 +590,17 @@ function doHitRoll(presetName = "") {
 }
 
 function prepareHitDamage() {
-  if (!lastAttackRoll) {
-    pendingDamageBonus = 0;
-    pendingCritical = false;
-    updateDamageNotice();
-    return;
-  }
+  const isAction = $("#attackType").value === "action";
+  const isHeavy = $("#heavyWeapon").checked;
+  const pb = Number($("#proficiency").value);
+
+  pendingDamageBonus =
+    isAction && isHeavy ? pb : 0;
+
+  pendingCritical = false;
+
+  updateDamageNotice();
+}
 
   const isAction = $("#attackType").value === "action";
   const isHeavy = $("#heavyWeapon").checked;
@@ -679,11 +684,10 @@ function doDamageRoll() {
       throw new Error("請先輸入傷害公式");
     }
 
-    if (lastAttackRoll) {
-      prepareHitDamage();
-    }
+  // 不需要先擲命中，直接依照巨武器勾選狀態計算
+prepareHitDamage();
 
-    rollDamageFormula(formula);
+rollDamageFormula(formula);
 
   } catch (e) {
     showError(e.message);
@@ -1198,10 +1202,9 @@ function init() {
               <option value="6">+6</option>
             </select>
 
-            <p class="hint">
-              僅在攻擊動作命中時套用；附贈動作與反應攻擊不會觸發。
-            </p>
-          </div>
+<p class="hint">
+  勾選後，傷害擲骰會加上角色熟練加值；僅攻擊動作生效，擲完自動取消勾選。
+</p>
 
           <label class="field-label" for="formula">
             自訂傷害公式
