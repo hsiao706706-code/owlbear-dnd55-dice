@@ -602,17 +602,7 @@ function prepareHitDamage() {
   updateDamageNotice();
 }
 
-  const isAction = $("#attackType").value === "action";
-  const isHeavy = $("#heavyWeapon").checked;
-  const pb = Number($("#proficiency").value);
 
-  pendingDamageBonus =
-    isAction && isHeavy ? pb : 0;
-
-  pendingCritical = false;
-
-  updateDamageNotice();
-}
 
 function updateDamageNotice() {
   const bits = [];
@@ -684,15 +674,14 @@ function doDamageRoll() {
       throw new Error("請先輸入傷害公式");
     }
 
-  // 不需要先擲命中，直接依照巨武器勾選狀態計算
-prepareHitDamage();
+    // 不需要先擲命中，直接依照巨武器勾選狀態計算
+    prepareHitDamage();
 
-rollDamageFormula(formula);
+    rollDamageFormula(formula);
 
   } catch (e) {
     showError(e.message);
   }
-}
 
 /* =========================
    傷害公式收藏
