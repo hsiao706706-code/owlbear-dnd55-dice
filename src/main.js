@@ -502,9 +502,11 @@ function updateGeneralOptions() {
       : option.dataset.kind !== "ability";
   });
 
-  select.querySelectorAll("optgroup").forEach(group => {
-    group.hidden = !Array.from(group.options).some(option => !option.hidden);
-  });
+ select.querySelectorAll("optgroup").forEach(group => {
+  group.hidden = !Array.from(
+    group.querySelectorAll("option")
+  ).some(option => !option.hidden);
+});
 
   const expertiseLabel = $("#generalExpertise").closest("label");
   expertiseLabel.hidden = !showSkills;
