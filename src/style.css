@@ -676,3 +676,185 @@ button.roll:active:not(:disabled) {
     width: 100%;
   }
 }
+
+/* =========================
+   新版雙分頁與雙欄排版
+   ========================= */
+
+.shell {
+  max-width: 960px;
+}
+
+.tabs {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* 六大屬性輸入 */
+
+.ability-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 12px 0 18px;
+}
+
+.ability-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid #66543d;
+  border-radius: 8px;
+  background: #24292f;
+  color: #e6d3b0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ability-field input {
+  text-align: center;
+  font-size: 15px !important;
+  font-weight: 700;
+}
+
+.spaced-label {
+  margin-top: 12px;
+}
+
+.compact-toggle {
+  margin-top: 8px;
+}
+
+.proficiency-option {
+  min-width: 0;
+}
+
+.inline-roll-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.inline-roll-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.inline-roll-form .roll {
+  width: auto;
+  white-space: nowrap;
+  padding: 9px 16px;
+}
+
+/* 命中與傷害左右欄 */
+
+.combat-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.combat-side {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #5e503c;
+  border-radius: 9px;
+  background: #20252b;
+}
+
+.combat-side-title {
+  color: #f0d7aa;
+  font: 700 16px "Noto Serif TC", serif;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #66543d;
+}
+
+.combat-side .settings-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.combat-side .feat-box {
+  padding: 9px;
+}
+
+/* 收藏展開箭頭 */
+
+.preset-details {
+  margin: 12px 0;
+  border: 1px solid #806443;
+  border-radius: 8px;
+  background: #252a30;
+  overflow: hidden;
+}
+
+.preset-details summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px;
+  color: #f0d7aa;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.preset-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.preset-details summary::after {
+  content: "⌄";
+  color: #d0ad78;
+  font-size: 17px;
+  transition: transform 0.15s ease;
+}
+
+.preset-details[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.preset-details summary span {
+  margin-left: auto;
+  margin-right: 9px;
+  color: #93836b;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.preset-details .feat-box {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #66543d;
+  border-radius: 0;
+}
+
+.combat-side .roll.full {
+  margin: 8px 0;
+}
+
+@media (max-width: 650px) {
+  .shell {
+    max-width: 560px;
+  }
+
+  .combat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ability-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .inline-roll-form {
+    flex-direction: column;
+  }
+
+  .inline-roll-form .roll {
+    width: 100%;
+  }
+}
