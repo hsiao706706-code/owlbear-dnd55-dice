@@ -503,10 +503,9 @@ function updateGeneralOptions() {
   });
 
  select.querySelectorAll("optgroup").forEach(group => {
-  group.hidden = !Array.from(
-    group.querySelectorAll("option")
-  ).some(option => !option.hidden);
-});
+group.hidden = !Array.from(
+  group.querySelectorAll("option")
+).some(option => !option.hidden);
 
   const expertiseLabel = $("#generalExpertise").closest("label");
   expertiseLabel.hidden = !showSkills;
