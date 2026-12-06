@@ -1,4 +1,3 @@
-
 import OBR from "@owlbear-rodeo/sdk";
 import "./style.css";
 
@@ -140,6 +139,10 @@ function parseFormula(input, critical = false) {
 
   if (!s || s.length > 100) {
     throw new Error("請輸入有效公式（最多 100 個字元）");
+  }
+
+  if (!/^[+-]?(?:\d*d\d+|\d+)(?:[+-](?:\d*d\d+|\d+))*$/.test(s)) {
+    throw new Error("公式格式錯誤，請檢查多餘的 + 或 -");
   }
 
   const tokens = s.match(/[+-]?[^+-]+/g);
@@ -312,11 +315,15 @@ function displayResult(result, who = "你", remote = false) {
       `D20：${rolls}（最終採用 ${result.kept}）`;
   }
 
-  const status = result.naturalOne
+  const status = result.generalCheck && result.naturalOne
     ? `<div class="result-tag fail">大失敗！</div>`
-    : result.criticalHit
-      ? `<div class="result-tag crit">爆擊！</div>`
-      : "";
+    : result.generalCheck && result.criticalHit
+      ? `<div class="result-tag crit">大成功！</div>`
+      : result.naturalOne
+        ? `<div class="result-tag fail">大失敗！</div>`
+        : result.criticalHit
+          ? `<div class="result-tag crit">爆擊！</div>`
+          : "";
 
   const resultClass = result.naturalOne
     ? " fail-result"
@@ -376,6 +383,7 @@ function announce(result) {
       critical: !!result.critical,
       criticalHit: !!result.criticalHit,
       naturalOne: !!result.naturalOne,
+      generalCheck: !!result.generalCheck,
       at: Date.now()
     }, {
       destination: "REMOTE"
@@ -408,6 +416,7 @@ function doGeneralRoll() {
     const abilityMod = abilityModifiers[abilityKey] || 0;
     const proficiencyBonus = Number($("#generalPB").value);
     const useProficiency = $("#generalProficiency").checked;
+    const useExpertise = type === "skill" && $("#generalExpertise").checked;
     const bonusText = $("#generalBonus").value.trim() || "0";
 
     if (
@@ -435,9 +444,11 @@ function doGeneralRoll() {
         ? Math.min(...rolls)
         : rolls[0];
 
-    const proficiency = useProficiency
-      ? proficiencyBonus
-      : 0;
+    const proficiency = useExpertise
+      ? proficiencyBonus * 2
+      : useProficiency
+        ? proficiencyBonus
+        : 0;
 
     const typeLabel = type === "ability"
       ? "屬性檢定"
@@ -464,18 +475,45 @@ function doGeneralRoll() {
       critical: false,
       criticalHit: kept === 20,
       naturalOne: kept === 1,
+      generalCheck: true,
 
       formula:
         `${typeLabel}｜${label}（${ABILITY_LABELS[abilityKey]}）｜${modeLabel}`,
 
       detail:
         `${ABILITY_LABELS[abilityKey]}調整值 ${abilityMod >= 0 ? "+" : ""}${abilityMod}` +
-        ` · 熟練 ${proficiency > 0 ? "+" : ""}${proficiency}` +
+        ` · ${useExpertise ? "專精" : useProficiency ? "熟練" : "未熟練"} ${proficiency > 0 ? "+" : ""}${proficiency}` +
         ` · 額外加值 ${bonusText}（${extra.detail}）`
     });
 
   } catch (e) {
     showError(e.message);
+  }
+}
+
+function updateGeneralOptions() {
+  const type = $("#generalType").value;
+  const select = $("#generalAbility");
+  const showSkills = type === "skill";
+
+  select.querySelectorAll("option[data-kind]").forEach(option => {
+    option.hidden = showSkills
+      ? option.dataset.kind !== "skill"
+      : option.dataset.kind !== "ability";
+  });
+
+  select.querySelectorAll("optgroup").forEach(group => {
+    group.hidden = !Array.from(group.options).some(option => !option.hidden);
+  });
+
+  const expertiseLabel = $("#generalExpertise").closest("label");
+  expertiseLabel.hidden = !showSkills;
+  if (!showSkills) $("#generalExpertise").checked = false;
+
+  const selected = select.selectedOptions[0];
+  if (!selected || selected.hidden) {
+    const first = Array.from(select.options).find(option => !option.hidden);
+    if (first) select.value = first.value;
   }
 }
 
@@ -531,6 +569,7 @@ function doHitRoll(presetName = "") {
 
     pendingDamageBonus = 0;
     pendingCritical = false;
+    $("#critical").checked = false;
 
     updateDamageNotice();
 
@@ -539,7 +578,7 @@ function doHitRoll(presetName = "") {
     $("#hitRollHint").textContent = presetName
       ? `已擲出「${presetName}」命中檢定。`
       : lastAttackRoll.criticalHit
-        ? "這次檢定達到爆擊範圍；若命中，擲出傷害即可套用爆擊。"
+        ? "這次命中檢定達到爆擊範圍；傷害請手動勾選爆擊。"
         : "擲骰完成。確認命中後，可在右側輸入傷害公式。";
 
   } catch (e) {
@@ -562,7 +601,7 @@ function prepareHitDamage() {
   pendingDamageBonus =
     isAction && isHeavy ? pb : 0;
 
-  pendingCritical = !!lastAttackRoll.criticalHit;
+  pendingCritical = false;
 
   updateDamageNotice();
 }
@@ -587,7 +626,6 @@ function updateDamageNotice() {
     bits.length > 0
   );
 
-  $("#critical").checked = pendingCritical;
 }
 
 /* =========================
@@ -615,10 +653,17 @@ function rollDamageFormula(formula, label = "") {
         : ""
     );
 
+  const usedHeavyWeaponBonus = pendingDamageBonus > 0;
   announce(result);
 
+  if (usedHeavyWeaponBonus) {
+    $("#heavyWeapon").checked = false;
+  }
+
+  lastAttackRoll = null;
   pendingDamageBonus = 0;
   pendingCritical = false;
+  $("#critical").checked = false;
 
   updateDamageNotice();
 }
@@ -631,7 +676,6 @@ function doDamageRoll() {
       throw new Error("請先輸入傷害公式");
     }
 
-    // 按下擲傷害即代表確認命中
     if (lastAttackRoll) {
       prepareHitDamage();
     }
@@ -845,9 +889,7 @@ function init() {
       <button data-tab="combat">⚔ 命中與傷害</button>
     </nav>
 
-       <section id="generalPage" class="panel">
-
-      <!-- 基礎擲骰 -->
+    <section id="generalPage" class="panel">
       <div class="section-title compact">
         <span>基礎擲骰</span>
         <i>BASIC DICE</i>
@@ -877,7 +919,6 @@ function init() {
         點選骰子按鈕可累加骰數；也可以直接輸入公式。
       </p>
 
-      <!-- 六大屬性調整值 -->
       <div class="section-title">
         <span>六大屬性調整值</span>
         <i>ABILITY MODIFIERS</i>
@@ -901,37 +942,130 @@ function init() {
         `).join("")}
       </div>
 
-      <!-- 一般檢定 -->
-      </button>
-
       <div class="section-title compact">
-        <span>基礎擲骰</span>
-        <i>BASIC DICE</i>
+        <span>一般檢定</span>
+        <i>GENERAL CHECK</i>
       </div>
 
-      <div class="dice-grid">
-        ${["D4","D6","D8","D10","D12","D20","D100"].map(d =>
-          `<button class="die" data-die="${d}">${d}</button>`
-        ).join("")}
-      </div>
-
-      <label class="field-label" for="generalDiceFormula">
-        自訂基礎骰公式
+      <label class="field-label" for="generalType">
+        檢定類型
       </label>
 
-      <div class="inline-roll-form">
-        <input
-          id="generalDiceFormula"
-          placeholder="例如：2d6+3"
-        />
-        <button id="generalDiceRoll" class="roll">
-          擲骰
+      <select id="generalType">
+        <option value="ability">屬性檢定</option>
+        <option value="save">豁免檢定</option>
+        <option value="skill" selected>技能檢定</option>
+      </select>
+
+      <label class="field-label spaced-label" for="generalAbility">
+        選擇屬性或技能
+      </label>
+
+      <select id="generalAbility">
+        <optgroup label="力量">
+          <option value="strength" data-kind="ability">力量</option>
+          <option value="athletics" data-kind="skill">運動</option>
+        </optgroup>
+
+        <optgroup label="敏捷">
+          <option value="dexterity" data-kind="ability">敏捷</option>
+          <option value="acrobatics" data-kind="skill">特技</option>
+          <option value="sleight" data-kind="skill">巧手</option>
+          <option value="stealth" data-kind="skill">隱匿</option>
+        </optgroup>
+
+        <optgroup label="體質">
+          <option value="constitution" data-kind="ability">體質</option>
+        </optgroup>
+
+        <optgroup label="智力">
+          <option value="intelligence" data-kind="ability">智力</option>
+          <option value="arcana" data-kind="skill">奧秘</option>
+          <option value="history" data-kind="skill">歷史</option>
+          <option value="investigation" data-kind="skill">調查</option>
+          <option value="nature" data-kind="skill">自然</option>
+          <option value="religion" data-kind="skill">宗教</option>
+        </optgroup>
+
+        <optgroup label="感知">
+          <option value="wisdom" data-kind="ability">感知</option>
+          <option value="animal" data-kind="skill">馴獸</option>
+          <option value="insight" data-kind="skill">洞悉</option>
+          <option value="medicine" data-kind="skill">醫藥</option>
+          <option value="perception" data-kind="skill">察覺</option>
+          <option value="survival" data-kind="skill">生存</option>
+        </optgroup>
+
+        <optgroup label="魅力">
+          <option value="charisma" data-kind="ability">魅力</option>
+          <option value="deception" data-kind="skill">欺瞞</option>
+          <option value="intimidation" data-kind="skill">威嚇</option>
+          <option value="performance" data-kind="skill">表演</option>
+          <option value="persuasion" data-kind="skill">遊說</option>
+        </optgroup>
+      </select>
+
+      <div class="settings-grid">
+        <div>
+          <label class="field-label" for="generalPB">
+            熟練加值
+          </label>
+          <input
+            id="generalPB"
+            type="number"
+            value="2"
+            min="0"
+            step="1"
+          />
+        </div>
+
+        <div>
+          <label class="field-label">熟練設定</label>
+          <label class="toggle-line compact-toggle">
+            <input id="generalProficiency" type="checkbox" />
+            熟練
+          </label>
+          <label class="toggle-line compact-toggle">
+            <input id="generalExpertise" type="checkbox" />
+            專精（雙倍熟練加值）
+          </label>
+        </div>
+      </div>
+
+      <label class="field-label" for="generalBonus">
+        其他加值／減值
+      </label>
+
+      <input
+        id="generalBonus"
+        value="0"
+        placeholder="例如：2 或 1d4+1"
+      />
+
+      <div class="section-title compact">
+        <span>D20 檢定模式</span>
+        <i>CHECK MODE</i>
+      </div>
+
+      <div class="segmented">
+        <button type="button" data-general-mode="normal" class="active">
+          一般
+        </button>
+
+        <button type="button" data-general-mode="advantage">
+          優勢
+        </button>
+
+        <button type="button" data-general-mode="disadvantage">
+          劣勢
         </button>
       </div>
 
-      <p class="hint">
-        點選骰子按鈕可累加骰數；也可以直接輸入公式。
-      </p>
+      <button id="generalRoll" class="roll full">
+        擲一般檢定
+      </button>
+
+
     </section>
 
     <section id="combatPage" class="panel" hidden>
@@ -1147,6 +1281,9 @@ function init() {
   renderPresets();
   renderAttackPresets();
   switchTab("general");
+  updateGeneralOptions();
+
+  $("#generalType").addEventListener("change", updateGeneralOptions);
 
   ABILITY_KEYS.forEach(key => {
     $(`#ability-${key}`).addEventListener(
@@ -1305,7 +1442,6 @@ function init() {
       if (!preset) return;
 
       $("#formula").value = preset.formula;
-      $("#critical").checked = false;
 
       if (lastAttackRoll) {
         prepareHitDamage();
@@ -1384,7 +1520,8 @@ OBR.onReady(async () => {
         d20Mode: data.d20Mode,
         critical: data.critical,
         criticalHit: data.criticalHit,
-        naturalOne: data.naturalOne
+        naturalOne: data.naturalOne,
+        generalCheck: data.generalCheck
       }, data.name || "房間玩家", true);
     });
 
