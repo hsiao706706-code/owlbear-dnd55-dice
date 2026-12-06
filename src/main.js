@@ -673,7 +673,7 @@ function doDamageRoll() {
       throw new Error("請先輸入傷害公式");
     }
 
-    // 不需要先擲命中，直接依照巨武器勾選狀態計算
+    // 不需要先擲命中，直接依照巨武勾選狀態計算
     prepareHitDamage();
 
     rollDamageFormula(formula);
@@ -681,7 +681,7 @@ function doDamageRoll() {
   } catch (e) {
     showError(e.message);
   }
-
+}
 /* =========================
    傷害公式收藏
    ========================= */
