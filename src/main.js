@@ -603,7 +603,6 @@ function prepareHitDamage() {
 }
 
 
-
 function updateDamageNotice() {
   const bits = [];
 
